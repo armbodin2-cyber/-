@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>Math Rank - ROV Style</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@400;700;900&display=swap');
+        body { font-family: 'Kanit', sans-serif; overflow-x: hidden; }
+        .glass { background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(59, 130, 246, 0.3); }
+    </style>
+</head>
+<body class="text-white min-h-screen">
+
+    <div class="fixed top-0 left-0 w-full h-full -z-10 overflow-hidden">
+        <video autoplay muted loop playsinline class="object-cover w-full h-full">
+            <source src="images/Video1.mp4" type="video/mp4">
+        </video>
+        <div class="absolute top-0 left-0 w-full h-full bg-black/60"></div>
+    </div>
+
+    <div id="role-select" class="flex flex-col items-center justify-center min-h-screen gap-6">
+        <h1 class="text-5xl font-black uppercase tracking-widest text-blue-400 drop-shadow-lg">เลือกบทบาท</h1>
+        <div class="flex gap-4">
+            <button onclick="showSection('admin-section')" class="glass px-10 py-4 rounded-xl font-bold hover:bg-blue-600 transition">ครูผู้สอน</button>
+            <button onclick="showSection('student-section')" class="glass px-10 py-4 rounded-xl font-bold hover:bg-green-600 transition">นักเรียน</button>
+        </div>
+    </div>
+
+    <div id="main-content" class="hidden container mx-auto p-4 py-10">
+        <button onclick="location.reload()" class="mb-4 text-sm text-gray-400 underline hover:text-white">← ย้อนกลับ</button>
+        
+        <div id="admin-section" class="hidden glass p-6 rounded-2xl shadow-2xl max-w-2xl mx-auto">
+            <h2 class="text-2xl font-bold text-blue-400 mb-4">ระบบบันทึกคะแนน (ครู)</h2>
+            <div class="grid grid-cols-2 gap-4">
+                <input type="text" id="a-id" placeholder="รหัสนักเรียน" class="p-2 bg-slate-900 rounded">
+                <input type="text" id="a-name" placeholder="ชื่อ-นามสกุล" class="p-2 bg-slate-900 rounded">
+                <select id="a-class" onchange="generateScoreInputs()" class="p-2 bg-slate-900 rounded">
+                    <option value="">เลือกห้อง</option>
+                    <option value="5/2">5/2</option><option value="5/3">5/3</option><option value="5/9">5/9</option><option value="5/12">5/12</option>
+                </select>
+                <select id="a-type" onchange="generateScoreInputs()" class="p-2 bg-slate-900 rounded">
+                    <option value="">เลือกวิชา</option>
+                    <option value="คณิตพื้นฐาน">คณิตพื้นฐาน</option><option value="คณิตเพิ่มเติม">คณิตเพิ่มเติม</option>
+                </select>
+                <div id="dynamic-score-inputs" class="col-span-2 grid grid-cols-2 md:grid-cols-3 gap-2"></div>
+                <button onclick="saveData()" class="col-span-2 bg-blue-600 p-3 rounded font-bold hover:bg-blue-500">บันทึกข้อมูล</button>
+            </div>
+        </div>
+
+        <div id="student-section" class="hidden glass p-8 rounded-3xl w-full max-w-lg mx-auto text-center">
+            <h2 class="text-3xl font-black mb-6">ตรวจสอบคะแนน</h2>
+            <input type="text" id="s-id" placeholder="รหัสนักเรียน" class="w-full p-3 mb-2 bg-black/50 rounded-lg text-center border border-blue-500/30">
+            <select id="s-type" class="w-full p-3 mb-4 bg-black/50 rounded-lg text-center border border-blue-500/30">
+                <option value="คณิตพื้นฐาน">คณิตพื้นฐาน</option><option value="คณิตเพิ่มเติม">คณิตเพิ่มเติม</option>
+            </select>
+            <button onclick="searchGrade()" class="w-full bg-blue-600 p-3 rounded-lg font-bold hover:bg-blue-500">ตรวจสอบแรงค์</button>
+            <div id="result" class="mt-8 hidden">
+                <div id="rank-badge-graphic" class="w-32 h-32 mx-auto"></div>
+                <div id="res-personal-info" class="mt-4"></div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const gradeTemplates = {
+        "5/2": { "คณิตพื้นฐาน": ["สอบย่อย 1", "คะแนนชีท 1", "กลางภาค", "สอบย่อย 2", "คะแนนชีท 2", "สวนพฤกษศาสตร์", "พอเพียง", "ปลายภาค", "PBL"] },
+        "5/3": { "คณิตพื้นฐาน": ["สอบ 1", "สอบ 2", "ชีท 1", "ชีท 2", "กลางภาค", "ปลายภาค", "สวนพฤกษศาสตร์", "พอเพียง", "สอบ 3", "สอบ 4", "PBL"] },
+        "5/9": { "คณิตพื้นฐาน": ["สอบย่อย 1", "คะแนนชีท 1", "กลางภาค", "สอบย่อย 2", "คะแนนชีท 2", "สวนพฤกษศาสตร์", "พอเพียง", "ปลายภาค", "PBL"] },
+        "5/12": { 
+            "คณิตพื้นฐาน": ["สอบย่อย 1", "คะแนนชีท 1", "กลางภาค", "สอบย่อย 2", "คะแนนชีท 2", "สวนพฤกษศาสตร์", "พอเพียง", "ปลายภาค", "PBL"],
+            "คณิตเพิ่มเติม": ["สอบย่อย Expo", "สอบย่อย ลอการิทึม", "ชีท 1", "สวนพฤกษศาสตร์", "กลางภาค", "สอบตรีโกณฯ 1", "สอบตรีโกณฯ 2", "พอเพียง", "ปลายภาค", "ชีท 2", "PBL"]
+        }
+    };
+
+    let gradeDatabase = JSON.parse(localStorage.getItem('mathGrades')) || [];
+
+    function showSection(id) {
+        document.getElementById('role-select').classList.add('hidden');
+        document.getElementById('main-content').classList.remove('hidden');
+        document.getElementById(id).classList.remove('hidden');
+    }
+
+    function generateScoreInputs() {
+        const c = document.getElementById('a-class').value;
+        const t = document.getElementById('a-type').value;
+        const container = document.getElementById('dynamic-score-inputs');
+        container.innerHTML = "";
+        if (gradeTemplates[c] && gradeTemplates[c][t]) {
+            gradeTemplates[c][t].forEach((task) => {
+                container.innerHTML += `<div><label class="text-[10px]">${task}</label><input type="number" class="score-input w-full p-1 rounded bg-black/50 border border-slate-600"></div>`;
+            });
+        }
+    }
+
+    function saveData() {
+        const id = document.getElementById('a-id').value;
+        const name = document.getElementById('a-name').value;
+        const classroom = document.getElementById('a-class').value;
+        const type = document.getElementById('a-type').value;
+        const inputs = document.querySelectorAll('.score-input');
+        const scores = Array.from(inputs).map(i => parseInt(i.value) || 0);
+        if (!id || !classroom || !type) return alert("กรุณากรอกข้อมูลให้ครบ");
+        
+        let index = gradeDatabase.findIndex(s => s.id === id && s.classroom === classroom && s.type === type);
+        const data = { id, name, classroom, type, scores };
+        if (index !== -1) gradeDatabase[index] = data; else gradeDatabase.push(data);
+        localStorage.setItem('mathGrades', JSON.stringify(gradeDatabase));
+        alert("บันทึกข้อมูลเรียบร้อย!");
+    }
+
+    function searchGrade() {
+        const id = document.getElementById('s-id').value;
+        const type = document.getElementById('s-type').value;
+        const student = gradeDatabase.find(s => s.id === id && s.type === type);
+        if (!student) return alert("ไม่พบข้อมูลนักเรียน");
+        
+        let total = student.scores.reduce((a, b) => a + b, 0);
+        let icon = total >= 80 ? "images/image_11.png" : "images/image_4.png";
+        
+        document.getElementById('rank-badge-graphic').innerHTML = `<img src="${icon}" class="w-full h-full object-contain">`;
+        document.getElementById('res-personal-info').innerHTML = `<div class="glass p-4 rounded-xl border border-blue-500/30">ชื่อ: ${student.name}<br>คะแนนรวม: ${total}</div>`;
+        document.getElementById('result').classList.remove('hidden');
+    }
+</script>
+</body>
+</html>
